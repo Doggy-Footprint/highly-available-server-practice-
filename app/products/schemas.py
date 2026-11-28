@@ -16,8 +16,8 @@ class ProductSummary(BaseModel):
 
 class ProductListResponse(BaseModel):
     total: int
-    page: int
     size: int
+    next_cursor: int | None = None
     items: list[ProductSummary]
 
 

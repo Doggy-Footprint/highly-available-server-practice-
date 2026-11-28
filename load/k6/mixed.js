@@ -130,7 +130,7 @@ export function mixed() {
   if (r < 35) {
     // 목록 (35%)
     const res = http.get(
-      `${BASE}/products?category=${randint(1, 50)}&page=${randint(0, 50)}&size=20`,
+      `${BASE}/products?category=${randint(1, 50)}&cursor=${randint(0, 190000)}&size=20`,
       { tags: { action: 'list' }, timeout: HTTP_TIMEOUT },
     );
     check(res, { 'list 200': (x) => x.status === 200 });
@@ -144,7 +144,7 @@ export function mixed() {
   } else if (r < 70) {
     // 검색 (10%) — P1-03 자극
     const res = http.get(
-      `${BASE}/products?q=${encodeURIComponent(pick(NOUNS))}&page=0&size=20`,
+      `${BASE}/products?q=${encodeURIComponent(pick(NOUNS))}&size=20`,
       { tags: { action: 'search' }, timeout: HTTP_TIMEOUT },
     );
     check(res, { 'search 200': (x) => x.status === 200 });

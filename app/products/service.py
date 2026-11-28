@@ -6,15 +6,20 @@ from app.products import repository, schemas
 
 
 async def list_products(
-    session: AsyncSession, q: str | None, category_id: int | None, page: int, size: int
+    session: AsyncSession,
+    q: str | None,
+    category_id: int | None,
+    cursor: int | None,
+    size: int,
 ) -> schemas.ProductListResponse:
-    items = await repository.search_products(session, q, category_id, page, size)
+    items = await repository.search_products(session, q, category_id, cursor, size)
     # P1-05: 목록을 뽑은 뒤 total 을 또 COUNT(*) 로 구한다 (매 요청).
     total = await repository.count_products(session, q, category_id)
+    next_cursor = items[-1].id if len(items) == size else None
     return schemas.ProductListResponse(
         total=total,
-        page=page,
         size=size,
+        next_cursor=next_cursor,
         items=[
             schemas.ProductSummary(
                 id=p.id, category_id=p.category_id, name=p.name, price=p.price, stock=p.stock

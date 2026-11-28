@@ -13,11 +13,9 @@ async def list_products(
     size: int,
 ) -> schemas.ProductListResponse:
     items = await repository.search_products(session, q, category_id, cursor, size)
-    # P1-05: 목록을 뽑은 뒤 total 을 또 COUNT(*) 로 구한다 (매 요청).
-    total = await repository.count_products(session, q, category_id)
     next_cursor = items[-1].id if len(items) == size else None
     return schemas.ProductListResponse(
-        total=total,
+        total=None,
         size=size,
         next_cursor=next_cursor,
         items=[

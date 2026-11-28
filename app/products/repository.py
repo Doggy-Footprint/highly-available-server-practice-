@@ -34,14 +34,6 @@ async def search_products(
     return (await session.scalars(stmt)).all()
 
 
-async def count_products(session: AsyncSession, q: str | None, category_id: int | None) -> int:
-    # INTENDED-ISSUE: P1-05
-    # 목록 응답의 total 을 매 요청 COUNT(*) 로 구한다. 필터가 seq scan 이라 목록 경로의
-    # 지배적 비용이 된다. fix 에서 count 제거/캐시/근사치(reltuples)로 바꾼다.
-    stmt = select(func.count()).select_from(_filtered(q, category_id).subquery())
-    return (await session.scalar(stmt)) or 0
-
-
 async def get_product(session: AsyncSession, product_id: int) -> Product | None:
     return await session.get(Product, product_id)
 

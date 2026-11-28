@@ -38,7 +38,7 @@ async def set_order_total(session: AsyncSession, order_id: int, total: Decimal) 
 
 
 async def create_payment(
-    session: AsyncSession, order_id: int, status: PaymentStatus, pg_tx_id: str
+    session: AsyncSession, order_id: int, status: PaymentStatus, pg_tx_id: str | None
 ) -> None:
     session.add(Payment(order_id=order_id, status=status, pg_tx_id=pg_tx_id))
 
@@ -52,12 +52,20 @@ async def get_order(session: AsyncSession, order_id: int) -> Order | None:
     return (await session.scalars(stmt)).first()
 
 
-async def get_order_for_update(session: AsyncSession, order_id: int) -> Order | None:
-    # SELECT ... FOR UPDATE — 주문 로우 락을 잡은 채 반환한다. `session.get` 과 달리
-    # identity map 에 객체가 있어도 반드시 SQL 이 나가므로, 호출 시점의 트랜잭션이
-    # 커넥션을 체크아웃해 커밋까지 쥐게 된다. P1-07(트랜잭션 안 결제 호출)의 소재.
-    stmt = select(Order).where(Order.id == order_id).with_for_update()
-    return (await session.scalars(stmt)).first()
+async def transition_order_status(
+    session: AsyncSession,
+    order_id: int,
+    from_status: OrderStatus,
+    to_status: OrderStatus,
+) -> bool:
+    """허용된 이전 상태(from_status)일 때만 목표 상태로 전이한다."""
+    stmt = (
+        update(Order)
+        .where(Order.id == order_id, Order.status == from_status)
+        .values(status=to_status)
+        .returning(Order.id)
+    )
+    return (await session.scalar(stmt)) is not None
 
 
 async def list_orders_for_user(session: AsyncSession, user_id: int) -> Sequence[Order]:

@@ -46,22 +46,32 @@ async def create_order_from_cart(session: AsyncSession, user: User) -> Order:
     await repository.set_order_total(session, order.id, total)
     await session.commit()
 
-    # INTENDED-ISSUE: P1-07
-    # 결제(외부 API)를 DB 트랜잭션 안에서 호출한다. "결제하는 동안 주문이 안 바뀌게"
-    # SELECT ... FOR UPDATE 로 주문 로우를 잠근 뒤(이때 실제 SQL 이 나가 커넥션이
-    # 체크아웃된다), 그 커넥션과 로우 락을 쥔 채 동기 결제(P1-06, ~800ms)를 기다린다.
-    # 풀 기본값(pool_size=5 + max_overflow=10)에 주문 200vu 면 pool timeout 이 쏟아진다.
-    # (주의: identity map 히트인 session.get 은 SQL 이 안 나가 커넥션을 잡지 않는다 —
-    #  verify-break 에서 그 형태로는 문제가 성립하지 않음을 확인하고 FOR UPDATE 로 재심음.)
-    # fix 에서 결제를 트랜잭션 밖으로 빼고 주문 상태머신(PENDING→PAID)으로 분리한다.
-    async with session.begin():
-        locked = await repository.get_order_for_update(session, order.id)
+    # 트랜잭션 경계 분리(PENDING -> PAID/FAILED):
+    # 외부 결제 대기 동안 DB 커넥션과 락을 점유하지 않는다.
+    try:
         result = await payment_client.pay(order.id, float(total))
-        if locked is not None:
-            locked.status = OrderStatus.PAID
+    except Exception:
+        async with session.begin():
+            await repository.transition_order_status(
+                session, order.id, OrderStatus.PENDING, OrderStatus.FAILED
+            )
+            await repository.create_payment(session, order.id, PaymentStatus.FAILED, None)
+        raise
+
+    async with session.begin():
+        transitioned = await repository.transition_order_status(
+            session, order.id, OrderStatus.PENDING, OrderStatus.PAID
+        )
+        if not transitioned:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="invalid order state transition",
+            )
         await repository.create_payment(session, order.id, PaymentStatus.PAID, result["pg_tx_id"])
 
-    await session.refresh(order)
+    session.expunge(order)
+    order.status = OrderStatus.PAID
+    order.total_amount = total
     return order
 
 

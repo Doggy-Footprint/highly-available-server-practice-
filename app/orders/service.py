@@ -56,7 +56,7 @@ async def create_order_from_cart(session: AsyncSession, user: User) -> Order:
     # fix 에서 결제를 트랜잭션 밖으로 빼고 주문 상태머신(PENDING→PAID)으로 분리한다.
     async with session.begin():
         locked = await repository.get_order_for_update(session, order.id)
-        result = payment_client.pay(order.id, float(total))
+        result = await payment_client.pay(order.id, float(total))
         if locked is not None:
             locked.status = OrderStatus.PAID
         await repository.create_payment(session, order.id, PaymentStatus.PAID, result["pg_tx_id"])

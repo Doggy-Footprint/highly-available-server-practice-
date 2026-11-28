@@ -1,5 +1,3 @@
-"""async 엔진 / 세션 팩토리."""
-
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import (

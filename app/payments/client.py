@@ -1,9 +1,3 @@
-"""외부 결제(mockpg) 호출.
-
-여기에 P1-06(동기 호출)과 P2-07(무한 재시도)이 심겨 있다. 이 함수는 async 가 아니라
-일부러 동기 함수다 — orders 서비스(async)가 `await` 없이 직접 부르면 이벤트 루프가 막힌다.
-"""
-
 from __future__ import annotations
 
 import requests
@@ -30,4 +24,3 @@ def pay(order_id: int, amount: float) -> dict[str, str]:
         if resp.status_code == 200:
             data = resp.json()
             return {"status": str(data["status"]), "pg_tx_id": str(data["pg_tx_id"])}
-        # 502 등 실패 → 즉시 재시도 (상한 없음)

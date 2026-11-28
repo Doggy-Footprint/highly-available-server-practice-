@@ -1,17 +1,3 @@
-"""seed — COPY 기반 대량 적재 (§1 seed 규모).
-
-    users 5만 / products 20만(카테고리 50) / reviews 100만 / orders 300만 / order_items 800만
-
-seed 는 실험 대상이 아니다. 루프 INSERT 금지, COPY 로 수 분 안에 끝내는 것이 목표다.
-
-메모리: order_items 800만 행을 리스트로 만들면 터진다. 전부 제너레이터로 흘려보낸다.
-  orders.total_amount 는 자기 아이템들의 합이어야 하는데, 두 테이블을 각각 COPY 하면서
-  아이템을 버퍼링할 수는 없다. 그래서 order_id 를 시드로 한 RNG 로 같은 아이템 구성을
-  두 번(총액 계산용 / 아이템 적재용) 재생성한다 — 결정적이고 메모리가 평탄하다.
-
-실행:  make seed
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -78,7 +64,6 @@ _CATEGORY_NAMES = (
 
 
 def dsn_from_env() -> str:
-    """app 과 같은 DATABASE_URL 을 쓰되, asyncpg 가 직접 이해하는 형태로 바꾼다."""
     url = os.getenv("DATABASE_URL", "postgresql+asyncpg://flashmart:flashmart@db:5432/flashmart")
     return url.replace("postgresql+asyncpg://", "postgresql://")
 
@@ -98,7 +83,6 @@ def _user_for_order(order_id: int) -> int:
 
 
 def _order_items_for(order_id: int, prices: list[Decimal]) -> list[tuple[int, int, Decimal]]:
-    """(product_id, qty, unit_price) 목록. order_id 만으로 결정된다."""
     rng = random.Random(SEED * 31 + order_id)
     # 평균 약 2.67개 → 300만 주문 x 2.67 ≈ 800만 아이템
     n_items = rng.choices([1, 2, 3, 4, 5], weights=[20, 27, 27, 19, 7], k=1)[0]

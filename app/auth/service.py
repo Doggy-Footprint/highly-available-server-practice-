@@ -1,9 +1,3 @@
-"""auth 도메인 로직 — 세션 발급/검증과 현재 사용자 의존성.
-
-세션은 Redis 에 저장한다(P1-01 fix). 어떤 인스턴스가 로그인을 처리했든, 다른 인스턴스가
-같은 Redis 를 보고 토큰을 검증할 수 있어 app 이 stateless 하다.
-"""
-
 from __future__ import annotations
 
 import secrets
@@ -19,12 +13,10 @@ from app.core.redis import get_redis
 from app.models import User
 
 _SESSION_KEY_PREFIX = "session:"
-_SESSION_TTL_SECONDS = 60 * 60 * 24  # 24h
+_SESSION_TTL_SECONDS = 60 * 60 * 24
 
 
 def hash_password(password: str) -> str:
-    # bcrypt cost 12 (seed 와 동일). signup 도 이 블로킹 해싱을 타지만, 부하로 자극되는
-    # 지점은 로그인 검증이다 (P1-10 은 login 에 표식).
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()
 
 

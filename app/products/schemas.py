@@ -1,5 +1,3 @@
-"""products 요청/응답 스키마."""
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -17,7 +15,7 @@ class ProductSummary(BaseModel):
 
 
 class ProductListResponse(BaseModel):
-    total: int  # P1-05: 매 요청 COUNT(*) 로 채운다
+    total: int
     page: int
     size: int
     items: list[ProductSummary]

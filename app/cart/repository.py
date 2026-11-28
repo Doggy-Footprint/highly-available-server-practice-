@@ -1,5 +1,3 @@
-"""cart 데이터 접근."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -40,5 +38,4 @@ async def get_cart_items(session: AsyncSession, user_id: int) -> Sequence[tuple[
         .where(CartItem.user_id == user_id)
         .order_by(text("cart_items.ctid"))
     )
-    # .tuples() 로 Row 가 아니라 (CartItem, Product) 튜플 시퀀스로 받는다 (타입 정합).
     return (await session.execute(stmt)).tuples().all()

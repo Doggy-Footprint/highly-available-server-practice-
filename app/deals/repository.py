@@ -1,5 +1,3 @@
-"""deals 데이터 접근."""
-
 from __future__ import annotations
 
 from sqlalchemy import update
@@ -18,7 +16,7 @@ async def create_deal_order(session: AsyncSession, user_id: int, deal: Deal, qty
     total = deal.deal_price * qty
     order = Order(user_id=user_id, status=OrderStatus.PAID, total_amount=total)
     session.add(order)
-    await session.flush()  # order.id 확보
+    await session.flush()
     session.add(
         OrderItem(
             order_id=order.id, product_id=deal.product_id, qty=qty, unit_price=deal.deal_price

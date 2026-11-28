@@ -1,14 +1,3 @@
-"""orders 도메인 로직.
-
-주문 생성 플로우 하나에 여러 문제가 겹쳐 심겨 있다:
-  P2-04  멱등성 부재 (같은 카트로 두 번 → 주문 두 개)
-  P2-03  재고 차감 락을 카트 순서(임의)로 획득
-  P1-08  order_items 를 건별 INSERT + 건별 commit
-  P1-07  결제를 DB 트랜잭션 안에서 호출 (+ payments.client 의 P1-06/P2-07)
-조회 플로우에는:
-  P1-11  LIMIT 없는 전체 조회 (repository)
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -66,8 +55,8 @@ async def create_order_from_cart(session: AsyncSession, user: User) -> Order:
     #  verify-break 에서 그 형태로는 문제가 성립하지 않음을 확인하고 FOR UPDATE 로 재심음.)
     # fix 에서 결제를 트랜잭션 밖으로 빼고 주문 상태머신(PENDING→PAID)으로 분리한다.
     async with session.begin():
-        locked = await repository.get_order_for_update(session, order.id)  # 커넥션+로우 락 점유
-        result = payment_client.pay(order.id, float(total))  # P1-06 블로킹 + P2-07 재시도
+        locked = await repository.get_order_for_update(session, order.id)
+        result = payment_client.pay(order.id, float(total))
         if locked is not None:
             locked.status = OrderStatus.PAID
         await repository.create_payment(session, order.id, PaymentStatus.PAID, result["pg_tx_id"])
@@ -77,9 +66,6 @@ async def create_order_from_cart(session: AsyncSession, user: User) -> Order:
 
 
 def _build_order_view(order: Order) -> schemas.OrderView:
-    # repository 가 selectinload(Order.items).selectinload(OrderItem.product) 로
-    # 이미 적재해둔 관계를 그대로 읽는다 — 요청당 쿼리 수는 repository 쪽 쿼리 수(상수)로
-    # 고정되고, 뷰 조립 단계에서는 추가 쿼리가 나가지 않는다.
     item_views = [
         schemas.OrderItemView(
             product_id=it.product_id,

@@ -1,5 +1,3 @@
-"""애플리케이션 설정 — 전부 env 로 주입한다 (§10)."""
-
 from __future__ import annotations
 
 import socket

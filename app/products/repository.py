@@ -1,9 +1,3 @@
-"""products 데이터 접근.
-
-검색(P1-03)은 인덱스가 붙었다. 목록 페이지네이션(P1-04)·목록 total(P1-05)·인기 상품
-집계(P2-05)는 아직 인덱스 없는 컬럼을 타거나 매 요청 무거운 쿼리를 실행한다.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

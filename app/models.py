@@ -1,14 +1,3 @@
-"""FlashMart 도메인 모델 — CLAUDE.md §1 스키마 그대로.
-
-읽기 전 주의:
-
-    이 스키마는 기본적으로 PK 외 인덱스가 없다 — 실수가 아니라 각 이슈가 fix 되기 전까지
-    의도된 상태다 (products 는 P1-03 fix 로 인덱스가 붙었다, 마이그레이션 0002 참고).
-    users.email 의 UNIQUE 도 인덱스를 만들기 때문에 아직 일부러 걸지 않았다.
-    `idempotency_key`(P2-04) 처럼 수정 단계에서 생길 컬럼도 미리 넣지 않는다.
-    인덱스·제약을 추가하는 것은 해당 이슈의 fix 마이그레이션에서만 한다.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -50,8 +39,7 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # UNIQUE 없음 — 의도적이다 (모듈 docstring 참고). 로그인은 email 로 조회하므로
-    # 5만 행 seq scan 이 된다.
+    # UNIQUE 없음 — 의도적 (로그인은 email 조회 시 5만 행 seq scan).
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     pw_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

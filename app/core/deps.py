@@ -1,9 +1,3 @@
-"""요청 스코프 의존성.
-
-요청마다 세션을 하나 만들어 주입한다. Phase 0 구현은 이 세션을 예외 경로에서
-닫지 않는다 (P1-12) — 자세한 건 아래 주석.
-"""
-
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

@@ -1,13 +1,3 @@
-"""FlashMart API 진입점.
-
-Phase 0 기능 라우터(auth/products/deals/cart/orders)를 §14-4 에서 붙였다.
-심은 문제 위치는 각 모듈 주석(`INTENDED-ISSUE`)에 있다 — `grep -rn INTENDED-ISSUE app` 로 조회.
-
-헬스체크 엔드포인트와 graceful shutdown 은 일부러 없다 — P2-08 의 소재이므로
-해당 이슈의 fix 에서 nginx health check 와 함께 도입한다. 아래 `GET /` 는
-기동 확인용이고 로드밸런서가 참조하지 않는다.
-"""
-
 from __future__ import annotations
 
 from fastapi import FastAPI

@@ -25,25 +25,29 @@ async def create_order_from_cart(session: AsyncSession, user: User) -> Order:
     # 보내면 주문이 두 개 생긴다 — 카트를 비우지도, Idempotency-Key 를 확인하지도 않는다.
     # (dup_orders.sql 이 "같은 유저·같은 아이템 구성·수 초 내" 짝으로 이걸 잡는다.)
     # fix 에서 Idempotency-Key 헤더 + unique 제약 + 응답 재생.
-    order = await repository.create_order(session, user.id)
+    total = sum((product.price * cart_item.qty for cart_item, product in rows), Decimal(0))
+    order = await repository.create_order(session, user.id, total)
 
-    total = Decimal(0)
     # INTENDED-ISSUE: P2-03
     # 재고 차감 락을 카트에 담은 순서(cart repository 가 ctid=삽입 순서로 반환)로
     # 획득한다. 같은 상품 쌍을 반대 순서로 담은 두 카트(seed 의 교차 카트 쌍)가 동시에
-    # 주문하면 락 획득 순서가 엇갈려 deadlock 이 난다.
-    # 지금은 아래 P1-08 의 건별 commit 이 매 아이템마다 락을 즉시 풀어 마스킹되어 있고,
-    # P1-08 fix 로 트랜잭션이 하나로 합쳐지면 그때 발현한다. fix 는 PK 정렬 후 잠금.
+    # 주문하면 락 획득 순서가 엇갈려 deadlock 이 난다. (단일 트랜잭션으로 합쳐져 발현)
+    # fix 는 PK 정렬 후 잠금.
     for cart_item, product in rows:
         await repository.decrement_stock(session, product.id, cart_item.qty)
-        await repository.add_order_item(session, order.id, product.id, cart_item.qty, product.price)
-        total += product.price * cart_item.qty
-        # INTENDED-ISSUE: P1-08
-        # 아이템을 한 건씩 INSERT 하고 건마다 commit 한다. 아이템 10개면 INSERT 10 왕복 +
-        # commit 10회. fix 에서 단일 트랜잭션 + bulk insert 로 주문당 왕복 1회.
-        await session.commit()
 
-    await repository.set_order_total(session, order.id, total)
+    await repository.add_order_items(
+        session,
+        [
+            {
+                "order_id": order.id,
+                "product_id": product.id,
+                "qty": cart_item.qty,
+                "unit_price": product.price,
+            }
+            for cart_item, product in rows
+        ],
+    )
     await session.commit()
 
     # 트랜잭션 경계 분리(PENDING -> PAID/FAILED):

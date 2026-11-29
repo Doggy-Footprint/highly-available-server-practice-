@@ -3,19 +3,23 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Order, OrderItem, OrderStatus, Payment, PaymentStatus, Product
 
+_BULK_INSERT_CHUNK_SIZE = 5000
 
-async def create_order(session: AsyncSession, user_id: int) -> Order:
-    order = Order(user_id=user_id, status=OrderStatus.PENDING, total_amount=Decimal(0))
+
+async def create_order(
+    session: AsyncSession, user_id: int, total_amount: Decimal = Decimal(0)
+) -> Order:
+    order = Order(user_id=user_id, status=OrderStatus.PENDING, total_amount=total_amount)
     session.add(order)
-    await session.commit()  # 주문 헤더를 먼저 커밋해 order.id 를 확보한다
-    await session.refresh(order)
+    await session.flush()
     return order
 
 
@@ -27,14 +31,11 @@ async def decrement_stock(session: AsyncSession, product_id: int, qty: int) -> N
     )
 
 
-async def add_order_item(
-    session: AsyncSession, order_id: int, product_id: int, qty: int, unit_price: Decimal
-) -> None:
-    session.add(OrderItem(order_id=order_id, product_id=product_id, qty=qty, unit_price=unit_price))
-
-
-async def set_order_total(session: AsyncSession, order_id: int, total: Decimal) -> None:
-    await session.execute(update(Order).where(Order.id == order_id).values(total_amount=total))
+async def add_order_items(session: AsyncSession, items: Sequence[dict[str, Any]]) -> None:
+    for start in range(0, len(items), _BULK_INSERT_CHUNK_SIZE):
+        await session.execute(
+            insert(OrderItem).values(items[start : start + _BULK_INSERT_CHUNK_SIZE])
+        )
 
 
 async def create_payment(

@@ -19,6 +19,11 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://flashmart:flashmart@db:5432/flashmart"
     db_echo: bool = False
+    # P1-09 fix: N=3 x workers=2 = 6프로세스 기준 총 최대 6 x (8 + 4) = 72 커넥션
+    # (PG max_connections=100 이하로 유지하면서 exporter/worker 여유분 28 확보).
+    db_pool_size: int = 8
+    db_max_overflow: int = 4
+    db_pool_recycle: int = 1800
 
     # Phase 1 에서 세션·캐시로 도입한다. Phase 0 코드는 아직 사용하지 않는다.
     redis_url: str = "redis://redis:6379/0"

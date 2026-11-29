@@ -11,13 +11,13 @@ from app.core.config import get_settings
 
 _settings = get_settings()
 
-# INTENDED-ISSUE: P1-09
-# 커넥션 풀을 튜닝하지 않고 SQLAlchemy 기본값(pool_size=5, max_overflow=10)에 맡긴다.
-# 인스턴스·워커 수를 늘릴 때 총 커넥션이 PG max_connections 를 넘기거나,
-# 반대로 풀이 좁아 대기가 쌓이는지를 P1-09 에서 직접 계산·측정한 뒤 조정한다.
+# P1-09 fix: 인스턴스(N) x uvicorn 워커(W) x (pool_size + max_overflow) <= PG max_connections(100).
 engine: AsyncEngine = create_async_engine(
     _settings.database_url,
     echo=_settings.db_echo,
+    pool_size=_settings.db_pool_size,
+    max_overflow=_settings.db_max_overflow,
+    pool_recycle=_settings.db_pool_recycle,
 )
 
 SessionFactory = async_sessionmaker(

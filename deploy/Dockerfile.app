@@ -26,8 +26,8 @@ COPY seed /srv/seed
 
 EXPOSE 8000
 
-# INTENDED-ISSUE: P1-09
-# uvicorn 워커 1개. 인스턴스도 1대(Phase 0)라 전체 처리량이 단일 프로세스에 묶인다.
-# 워커 수를 늘리기 전에 P1-09 에서 한계를 먼저 측정한다 —
-# 총 커넥션 = 인스턴스 수 x 워커 수 x (pool_size + max_overflow) 계산도 그때 함께 한다.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENV UVICORN_WORKERS=2
+
+# P1-09 fix: 컨테이너당 1.0 vCPU / 512MiB 프로파일에서 멀티 워커(기본 2)로 기동한다.
+# exec 로 PID 1 을 uvicorn 에 넘겨 향후 시그널 전달(P2-08)이 가능하도록 유지한다.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS}"]

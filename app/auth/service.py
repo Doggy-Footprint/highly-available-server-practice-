@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 
 import bcrypt
 from fastapi import Depends, Header, HTTPException, status
@@ -14,6 +16,8 @@ from app.models import User
 
 _SESSION_KEY_PREFIX = "session:"
 _SESSION_TTL_SECONDS = 60 * 60 * 24
+# 워커당 2개 스레드로 제한해 1.0 vCPU 컨테이너의 스레드 경합과 CFS 스로틀링을 완화한다.
+_HASH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="bcrypt")
 
 
 def hash_password(password: str) -> str:
@@ -25,21 +29,25 @@ def verify_password(password: str, pw_hash: str) -> bool:
 
 
 async def signup(session: AsyncSession, email: str, password: str) -> User:
-    pw_hash = hash_password(password)
+    loop = asyncio.get_running_loop()
+    pw_hash = await loop.run_in_executor(_HASH_EXECUTOR, hash_password, password)
     return await repository.create_user(session, email, pw_hash)
 
 
 async def login(session: AsyncSession, redis: Redis, email: str, password: str) -> str:
     user = await repository.get_user_by_email(session, email)
-    # INTENDED-ISSUE: P1-10
-    # cost 12 bcrypt 검증(~수백 ms, CPU 바운드)을 async 핸들러(이벤트 루프) 위에서 그대로
-    # 돌린다. 로그인 100vu 스파이크면 루프가 그 시간만큼 막혀 무관한 GET /products 까지
-    # 밀린다. (P1-06 은 I/O 블로킹, 이건 CPU 블로킹이라 대응이 다르다.)
-    # fix 에서 run_in_executor/스레드풀로 오프로드한다 (또는 해싱 워커 분리).
-    if user is None or not verify_password(password, user.pw_hash):
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+    user_id = user.id
+    pw_hash = user.pw_hash
+    # 읽기 전용 트랜잭션을 bcrypt 실행 전에 반환해 100 VU 스파이크 시 DB 커넥션 풀 점유를 막는다.
+    await session.rollback()
+
+    loop = asyncio.get_running_loop()
+    if not await loop.run_in_executor(_HASH_EXECUTOR, verify_password, password, pw_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
     token = secrets.token_urlsafe(32)
-    await redis.set(f"{_SESSION_KEY_PREFIX}{token}", user.id, ex=_SESSION_TTL_SECONDS)
+    await redis.set(f"{_SESSION_KEY_PREFIX}{token}", user_id, ex=_SESSION_TTL_SECONDS)
     return token
 
 

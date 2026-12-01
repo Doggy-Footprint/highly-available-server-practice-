@@ -24,6 +24,8 @@ class OrderView(BaseModel):
 class OrderListResponse(BaseModel):
     user_id: int
     order_count: int
+    size: int
+    next_cursor: int | None = None
     orders: list[OrderView]
 
 

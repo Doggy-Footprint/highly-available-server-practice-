@@ -20,4 +20,6 @@ class CartItemView(BaseModel):
 class CartResponse(BaseModel):
     user_id: int
     item_count: int
+    size: int
+    next_cursor: int | None = None
     items: list[CartItemView]

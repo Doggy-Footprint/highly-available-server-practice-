@@ -98,11 +98,23 @@ def _build_order_view(order: Order) -> schemas.OrderView:
     )
 
 
-async def list_orders(session: AsyncSession, user: User) -> schemas.OrderListResponse:
-    # P1-11: LIMIT 없이 전체를 가져온다 (별도 이슈, 미수정).
-    orders = await repository.list_orders_for_user(session, user.id)
+async def list_orders(
+    session: AsyncSession,
+    user: User,
+    cursor: int | None = None,
+    size: int = 20,
+) -> schemas.OrderListResponse:
+    limit = min(max(size, 1), repository.MAX_ORDER_LIMIT)
+    orders = await repository.list_orders_for_user(session, user.id, cursor, limit)
     views = [_build_order_view(order) for order in orders]
-    return schemas.OrderListResponse(user_id=user.id, order_count=len(views), orders=views)
+    next_cursor = orders[-1].id if len(orders) == limit else None
+    return schemas.OrderListResponse(
+        user_id=user.id,
+        order_count=len(views),
+        size=limit,
+        next_cursor=next_cursor,
+        orders=views,
+    )
 
 
 async def get_order_detail(

@@ -24,9 +24,12 @@ async def create_order(
 
 @router.get("", response_model=schemas.OrderListResponse)
 async def list_orders(
-    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
+    cursor: int | None = Query(default=None, ge=0),
+    size: int = Query(default=20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
 ) -> schemas.OrderListResponse:
-    return await service.list_orders(session, user)
+    return await service.list_orders(session, user, cursor, size)
 
 
 @router.get("/{order_id}", response_model=schemas.OrderView)

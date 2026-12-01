@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.service import get_current_user
@@ -23,6 +23,9 @@ async def add_item(
 
 @router.get("", response_model=schemas.CartResponse)
 async def get_cart(
-    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
+    cursor: int | None = Query(default=None, ge=0),
+    size: int = Query(default=20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
 ) -> schemas.CartResponse:
-    return await service.get_cart(session, user.id)
+    return await service.get_cart(session, user.id, cursor, size)

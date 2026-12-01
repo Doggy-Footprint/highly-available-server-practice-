@@ -17,12 +17,11 @@ async def upsert_cart_item(session: AsyncSession, user_id: int, product_id: int,
     await session.commit()
 
 
+MAX_CART_LIMIT = 100
+
+
 async def get_cart_items(session: AsyncSession, user_id: int) -> Sequence[tuple[CartItem, Product]]:
-    # INTENDED-ISSUE: P1-11
-    # 유저 카트를 LIMIT 없이 통째로 반환한다. 상한(max_limit)이 없어 카트가 큰 유저면
-    # 직렬화·메모리가 응답 크기에 비례해 커진다. fix 에서 강제 페이지네이션 + 상한.
-    # (주문 생성 플로우도 이 함수로 카트를 읽는다 — 거기선 크기보다 순서가 P2-03 소재다.)
-    #
+    # 주문 생성 플로우(create_order_from_cart) 전용: 장바구니 전체를 담아 온 순서로 읽는다.
     # INTENDED-ISSUE: P2-03
     # 카트를 "담은 순서"로 반환한다. §1 스키마의 cart_items 엔 담은 시각 컬럼이 없으므로
     # ctid(물리 삽입 순서)로 그 순서를 표현한다 — 실험 장치임을 명시해 둔다.
@@ -38,4 +37,23 @@ async def get_cart_items(session: AsyncSession, user_id: int) -> Sequence[tuple[
         .where(CartItem.user_id == user_id)
         .order_by(text("cart_items.ctid"))
     )
+    return (await session.execute(stmt)).tuples().all()
+
+
+async def list_cart_items(
+    session: AsyncSession,
+    user_id: int,
+    cursor: int | None = None,
+    size: int = 20,
+) -> Sequence[tuple[CartItem, Product]]:
+    """장바구니 목록을 product_id keyset 페이지네이션(상한 MAX_CART_LIMIT)으로 조회한다."""
+    limit = min(max(size, 1), MAX_CART_LIMIT)
+    stmt = (
+        select(CartItem, Product)
+        .join(Product, Product.id == CartItem.product_id)
+        .where(CartItem.user_id == user_id)
+    )
+    if cursor is not None:
+        stmt = stmt.where(CartItem.product_id > cursor)
+    stmt = stmt.order_by(CartItem.product_id.asc()).limit(limit)
     return (await session.execute(stmt)).tuples().all()

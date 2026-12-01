@@ -69,15 +69,23 @@ async def transition_order_status(
     return (await session.scalar(stmt)) is not None
 
 
-async def list_orders_for_user(session: AsyncSession, user_id: int) -> Sequence[Order]:
-    # INTENDED-ISSUE: P1-11
-    # LIMIT 없이 유저의 주문 전체를 가져온다. seed 의 헤비 유저(3,000건)면 이 한 방에
-    # 수천 로우가 나온다. 이어지는 N+1(service) 과 겹쳐 응답 크기·쿼리 수가 동시에 폭증한다.
-    # (P1-02 와 독립 검증: fix 는 강제 페이지네이션 + max_limit.)
+MAX_ORDER_LIMIT = 100
+
+
+async def list_orders_for_user(
+    session: AsyncSession,
+    user_id: int,
+    cursor: int | None = None,
+    size: int = 20,
+) -> Sequence[Order]:
+    """유저 주문을 id 내림차순 keyset 페이지네이션(상한 MAX_ORDER_LIMIT)으로 조회한다."""
+    limit = min(max(size, 1), MAX_ORDER_LIMIT)
+    stmt = select(Order).where(Order.user_id == user_id)
+    if cursor is not None:
+        stmt = stmt.where(Order.id < cursor)
     stmt = (
-        select(Order)
-        .where(Order.user_id == user_id)
-        .order_by(Order.id.desc())
+        stmt.order_by(Order.id.desc())
+        .limit(limit)
         .options(selectinload(Order.items).selectinload(OrderItem.product))
     )
     return (await session.scalars(stmt)).all()
